@@ -53,6 +53,25 @@ Select a zone in the case ledger to inspect both agent answers, the independent 
 
     node replay.mjs 2026-03-01T00:01:00Z America/Los_Angeles
 
+## Ask Tirion for a candidate
+
+Use a completed log. The repair workflow is separate from the overnight audit. Install Tirion CLI (tested with 0.5.0.983) on PATH or set MERIDIAN_TIRION to its executable path. The worker uses an isolated local profile with no API key. Start llama.cpp with the model above, alias coder and port 9933 for this worker. Keep other active inference ports reserved.
+
+    node repair.mjs runs/trial-REPLACE/events.ndjson --trial
+    node repair.mjs runs/night-REPLACE/events.ndjson
+
+Omega verifies the evidence, selects a date shift confirmed by the reviewer and independent replay, and calls Tirion Build for one narrow edit. It sends the sample code and the observed dates, zone and instant. The CLI is offline with tools denied. The worker accepts only the three UTC getter changes, allowing three specific spacing variations. Replay uses the validated reconstruction of the sample. The sample ledger in the source tree stays unchanged.
+
+For an accepted candidate, Omega groups all cases by host zone, runs the two implementations side by side and checks that the original observation is reproducible and the proposed day matches UTC. It then reads the SonarCloud gate for public main. A missing gate or failed comparison keeps the result on hold (exit 2). Missing evidence, an unavailable worker or a rejected draft stops the workflow (exit 1). A successful comparison and green main permit human review only (exit 0).
+
+The private comparison.json records the log digest, local results and main gate snapshot. To repeat the comparison without a model or network, use the finished log and the candidate directory printed by the worker. Add --trial for a trial log.
+
+    node compare.mjs runs/night-REPLACE/events.ndjson runs/repair-REPLACE
+
+The Omega SDK can warn about the absence of a durable tool journal. The proposal is a one-shot workflow with no resume command. Each explicit invocation starts a new private folder and may invoke Tirion again. The diagnosis and audit agents have their own durable checkpoints.
+
+The local candidate under runs/ has no SonarCloud analysis of its own. Review the diff and require a fresh scan of the proposed revision before merging. This command cannot commit, merge or change the gate. Keep the worker folder private.
+
 ## Quality handoff
 
 Run npm run handoff with Git on PATH and public network access. Omega reads a single gate snapshot, then recommends an action. Both tools are read-only and safe to repeat. The SDK may warn about the absence of a durable tool journal here. This one-shot workflow is separate from the checkpointed overnight run.
@@ -65,6 +84,6 @@ For the underlying snapshot alone, run npm run gate. Neither command uses a Sona
 
 ## Development disclosure
 
-Built during WeMakeDevs Night Shift. Tirion CLI in Build mode with a local Qwen model generated the initial comparison and validation modules, both Omega agents and their workflow, the checkpoint runner, case generator, per-job logging code, night loop, report summarizer, example selection function, Sonar status reader, Omega quality handoff and checkpoint comparison. Tirion ran offline and returned code blocks. OpenAI Codex supplied prompts, extracted the code, built the sample, integration tests and evidence checks, and corrected issues including UTC parsing, agent handoff, structured output, atomic writes, time units and resume logic. Codex implemented the schedule interleaving, journal, duration check, verification CLI, offline HTML with paginated case inspection, and replay command. Codex corrected the summary to compare each observed day with its own UTC date, fixed a missing early return in example selection and added a second local port for isolated testing. Codex also added unique job checks, wired the public APIs, rejected unknown gate results and corrected duplicate gate reads, tightened timeline validation, integrated checkpoint reconciliation and added bounded retries for a locked checkpoint destination. The crash experiment was informed by [Omega cookbook example 39](https://github.com/future-agi/omega/tree/main/examples/cookbook/39-crash-safe-workflow).
+Built during WeMakeDevs Night Shift. Tirion CLI in Build mode with a local Qwen model generated the initial comparison and validation modules, both Omega agents and their workflow, the checkpoint runner, case generator, per-job logging code, night loop, report summarizer, example selection function, Sonar status reader, Omega quality handoff, checkpoint comparison and four-step repair workflow. Tirion ran offline and returned code blocks. OpenAI Codex supplied prompts, extracted the code, built the sample, integration tests and evidence checks, and corrected issues including UTC parsing, agent handoff, structured output, atomic writes, time units and resume logic. Codex implemented the schedule interleaving, journal, duration check, verification CLI, offline HTML with paginated case inspection, and replay command. Codex corrected the summary to compare each observed day with its own UTC date, fixed a missing early return in example selection and added a second local port for isolated testing. Codex also added unique job checks, wired the public APIs, rejected unknown gate results and corrected duplicate gate reads, tightened timeline validation, integrated checkpoint reconciliation and added bounded retries for a locked checkpoint destination. In the repair workflow, the initial Tirion scaffold had placeholder tool results. Codex replaced those with real callbacks, implemented the local CLI adapter, restricted the accepted edit and added the per-zone comparison and receipt. The crash experiment was informed by [Omega cookbook example 39](https://github.com/future-agi/omega/tree/main/examples/cookbook/39-crash-safe-workflow).
 
 MIT covers this repository. Model weights, inference software and npm packages are separately distributed under their own licenses.

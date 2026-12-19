@@ -7,12 +7,13 @@
     "node": ">=22.18.0"
   },
   "scripts": {
-    "test": "node --test drift.test.mjs observe.test.mjs runner.test.mjs audit.test.mjs jobs.test.mjs report.test.mjs witness.test.mjs gate.test.mjs checkpoint.test.mjs",
+    "test": "node --test drift.test.mjs observe.test.mjs runner.test.mjs audit.test.mjs jobs.test.mjs report.test.mjs witness.test.mjs gate.test.mjs checkpoint.test.mjs repair.test.mjs",
     "cut": "node cut.mjs",
     "trial": "node night.mjs --trial",
     "night": "node night.mjs --night",
     "gate": "node public-gate.mjs",
-    "handoff": "node review.mjs"
+    "handoff": "node review.mjs",
+    "repair": "node repair.mjs"
   },
   "dependencies": {
     "@future-agi/omega-core": "1.5.0"

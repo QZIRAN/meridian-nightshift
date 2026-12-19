@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {summarize} from './summarize.mjs'
 import {render} from './report.mjs'
+import {collectEvidence} from './repair-candidate.mjs'
 import {verify} from './verify.mjs'
 
 // Test-only rows built in memory. Never publish them as run evidence.
@@ -101,4 +102,13 @@ test('reject cases that cannot be passed to the local replay command',()=>{
     rows[5][key]=rows[6][key]=value
     assert.throws(()=>render(rows,true),/unsupported replay zone|Instant must be strictly/)
   }
+})
+
+test('select only a confirmed mismatch for the repair worker',()=>{
+  const rows=sample()
+  assert.equal(collectEvidence(rows,true).witness.job,'1')
+  rows[2].answer='NONE'
+  assert.throws(()=>collectEvidence(rows,true),/No independently confirmed shift/)
+  rows.pop()
+  assert.throws(()=>collectEvidence(rows,true))
 })
