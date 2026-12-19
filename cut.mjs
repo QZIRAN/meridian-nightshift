@@ -9,12 +9,27 @@ import {runJob} from './runner.mjs'
 
 const base='runs'
 mkdirSync(base,{recursive:true})
-const dir=process.argv[2]??mkdtempSync(base+'/cut-')
+const dir=process.send ? process.argv[2] : mkdtempSync(base+'/cut-')
 const events=dir+'/events.ndjson'
+function present(row){
+  const prefix=row.at.slice(11,23)+' UTC   '+String(row.pid).padStart(6)+'   '
+  switch(row.event){
+    case 'request': return prefix+'Omega calls '+row.next
+    case 'saved': return row.next==='finished'?null:prefix+'Saved checkpoint. Next: '+row.next
+    case 'review-input': return prefix+'Review received '+row.diagnosis
+    case 'terminate': return prefix+'Sending SIGKILL to '+row.target+' during audit'
+    case 'exit': return prefix+'Child '+row.target+' exited with '+(row.signal??row.code)
+    case 'answer': return prefix+'Audit: '+row.audit+'  |  Expected: '+row.truth
+    case 'verified': return prefix+'PASS    Model requests per process: '+row.requests.join(' / ')
+    default: throw new Error('Unknown event')
+  }
+}
+
 function log(event,fields={}){
   const row={at:new Date().toISOString(),pid:process.pid,event,...fields}
   appendFileSync(events,JSON.stringify(row)+'\n',{flush:true})
-  console.log(row.at, row.pid, event, JSON.stringify(fields))
+  const message=present(row)
+  if(message)console.log(message)
 }
 if(process.send){
   const {input,truth}=observe('2026-03-01T00:30:00Z','America/Los_Angeles')
@@ -56,11 +71,14 @@ if(process.send){
     return child.pid
   }
   console.log('Evidence:',dir)
+  console.log('Start   |  Check the UTC billing date in Los Angeles')
   const first=await attempt(true)
   const state=JSON.parse(readFileSync(dir+'/checkpoint.json','utf8'))
   assert.deepEqual(state.nextNodeIds,['audit'])
   assert.ok(state.state.nodes.diagnose.content)
+  console.log('Resume  |  Read the saved diagnosis in a new process')
   const second=await attempt(false)
+  console.log('Replay  |  Open the completed job in a third process')
   const third=await attempt(false)
   const rows=readFileSync(events,'utf8').trim().split('\n').map(line=>JSON.parse(line))
   const requests=pid=>rows.filter(r=>r.pid===pid&&r.event==='request')
@@ -70,5 +88,5 @@ if(process.send){
     [state.state.nodes.diagnose.content,state.state.nodes.diagnose.content])
   assert.equal(requests(third).length,0)
   for(const r of rows.filter(r=>r.event==='answer'))assert.equal(r.diagnose,state.state.nodes.diagnose.content)
-  log('verified',{requests:[2,1,0]})
+  log('verified',{requests:[first,second,third].map(pid=>requests(pid).length)})
 }

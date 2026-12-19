@@ -2,6 +2,7 @@ import {readFileSync,writeFileSync} from 'node:fs'
 import {pathToFileURL} from 'node:url'
 import {verify} from './verify.mjs'
 import {summarize} from './summarize.mjs'
+import {chooseWitness} from './witness.mjs'
 
 const css=readFileSync(new URL('report.css',import.meta.url),'utf8')
 const escape=value=>String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
@@ -75,7 +76,7 @@ export function render(rows,trial=false){
 <article><div class="kicker">Agent review · Omega ${escape(first.omega)}</div>
 <h2>${misses} unresolved · ${corrected} corrected</h2><p>The reviewer corrected ${corrected} diagnoses. <strong>${misses}</strong> final answers differ from the independent calendar check.</p></article>
 </section>
-${example(cases.find(c=>c.local!==c.utc))}
+${example(chooseWitness(cases))}
 <nav><h2>Case ledger</h2><div class="controls"><input type="search" id="search" aria-label="Search cases" placeholder="Zone, date or job ID">
 <select id="scope" aria-label="Filter cases"><option value="">All cases</option><option>Needs review</option><option>Corrected</option><option>Agreed</option><option>Previous</option><option>Same</option><option>Next</option></select></div></nav>
 <div class="scroll" tabindex="0" role="region" aria-label="Audit results"><table><thead><tr><th>Zone</th><th>Instant</th><th>Ledger day</th><th>Shift</th><th>AI check</th><th>Job</th></tr></thead><tbody>${ordered.map(row).join('')}</tbody></table></div>

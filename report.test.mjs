@@ -31,6 +31,7 @@ test('separate corrected mistakes from unresolved ones and preserve controls',()
   assert.match(html,/1 unresolved · 1 corrected/)
   assert.ok(html.indexOf('data-status="Needs review"')<html.indexOf('data-status="Corrected"'))
   assert.match(html,/Trial data only/)
+  assert.ok(html.includes('node replay.mjs 2026-03-01T00:01:00Z America/New_York'))
   assert.equal((html.match(/<tr data-dir/g)??[]).length,8)
 })
 test('reject unfinished, relabeled, reused or contradictory data',()=>{

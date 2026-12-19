@@ -15,6 +15,8 @@ For live runs, download [Qwen3 4B Instruct 2507 Q4_K_M](https://huggingface.co/u
 
     llama-server -m Qwen3-4B-Instruct-2507-Q4_K_M.gguf -a coder --host 127.0.0.1 --port 9931 -c 10240 -ctk q8_0 -ctv q8_0 -fa on -np 1 -t 4 --jinja
 
+To isolate tests from a live shift, start a second llama.cpp instance on port 9932 and set MERIDIAN_MODEL_PORT=9932 only in the test shell. The default remains 9931.
+
 Run the following from the repository root. Each command creates a fresh directory under runs/. Keep this directory private until you have reviewed it.
 
     npm run cut
@@ -41,12 +43,12 @@ Generate an offline HTML report from a completed log. Use a new output filename 
     node report.mjs runs/night-REPLACE/events.ndjson runs/handover.html
     node report.mjs runs/trial-REPLACE/events.ndjson runs/preview.html --trial
 
-Filter the case ledger by date direction, time zone or job ID. "Corrected" means the review agent caught a bad diagnosis. "Needs review" means its own answer failed independent replay. A correct diagnosis can still identify a real ledger defect. Reproduce one case without a model by passing a UTC instant and an IANA zone.
+Filter the case ledger by date direction, time zone or job ID. "Corrected" means the review agent caught a bad diagnosis. "Needs review" means its own answer failed independent replay. A correct diagnosis can still identify a real ledger defect. The report prioritizes a year boundary, then a month boundary, then another date mismatch. Reproduce one case without a model by passing a UTC instant and an IANA zone.
 
     node replay.mjs 2026-03-01T00:01:00Z America/Los_Angeles
 
 ## Development disclosure
 
-Built during WeMakeDevs Night Shift. Tirion CLI in Build mode with a local Qwen model generated the initial comparison and validation modules, both Omega agents and their workflow, the checkpoint runner, case generator, per-job logging code, night loop and report summarizer. Tirion ran offline and returned code blocks. OpenAI Codex supplied prompts, extracted the code, built the sample, integration tests and evidence checks, and corrected issues including UTC parsing, agent handoff, structured output, atomic writes, time units and resume logic. Codex implemented the schedule interleaving, journal, duration check, verification CLI, offline HTML, and replay command. Codex corrected the summary to compare each observed day with its own UTC date. The crash experiment was informed by [Omega cookbook example 39](https://github.com/future-agi/omega/tree/main/examples/cookbook/39-crash-safe-workflow).
+Built during WeMakeDevs Night Shift. Tirion CLI in Build mode with a local Qwen model generated the initial comparison and validation modules, both Omega agents and their workflow, the checkpoint runner, case generator, per-job logging code, night loop, report summarizer and example selection function. Tirion ran offline and returned code blocks. OpenAI Codex supplied prompts, extracted the code, built the sample, integration tests and evidence checks, and corrected issues including UTC parsing, agent handoff, structured output, atomic writes, time units and resume logic. Codex implemented the schedule interleaving, journal, duration check, verification CLI, offline HTML, and replay command. Codex corrected the summary to compare each observed day with its own UTC date, fixed a missing early return in example selection and added a second local port for isolated testing. The crash experiment was informed by [Omega cookbook example 39](https://github.com/future-agi/omega/tree/main/examples/cookbook/39-crash-safe-workflow).
 
 MIT covers this repository. Model weights, inference software and npm packages are separately distributed under their own licenses.

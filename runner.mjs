@@ -9,7 +9,7 @@ function configure(input, onRequest) {
   const model = new ChatCompletionsCompatibleProvider({
     id: 'local',
     model: 'coder',
-    baseUrl: 'http://127.0.0.1:9931/v1',
+    baseUrl: process.env.MERIDIAN_MODEL_PORT === '9932' ? 'http://127.0.0.1:9932/v1' : 'http://127.0.0.1:9931/v1',
     timeoutMs: 120000,
     defaultMaxOutputTokens: 64,
     fetch(url, options) {
