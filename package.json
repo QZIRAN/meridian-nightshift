@@ -7,7 +7,7 @@
     "node": ">=22.18.0"
   },
   "scripts": {
-    "test": "node --test drift.test.mjs observe.test.mjs runner.test.mjs audit.test.mjs jobs.test.mjs",
+    "test": "node --test drift.test.mjs observe.test.mjs runner.test.mjs audit.test.mjs jobs.test.mjs report.test.mjs",
     "cut": "node cut.mjs",
     "trial": "node night.mjs --trial",
     "night": "node night.mjs --night"

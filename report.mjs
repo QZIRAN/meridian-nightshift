@@ -1,0 +1,91 @@
+import {readFileSync,writeFileSync} from 'node:fs'
+import {pathToFileURL} from 'node:url'
+import {verify} from './verify.mjs'
+import {summarize} from './summarize.mjs'
+
+const css=readFileSync(new URL('report.css',import.meta.url),'utf8')
+const escape=value=>String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
+const clock=ms=>[Math.floor(ms/3600000),Math.floor(ms/60000)%60,Math.floor(ms/1000)%60].map(n=>String(n).padStart(2,'0')).join(':')
+const date=iso=>escape(iso.slice(0,19).replace('T',' '))+' UTC'
+
+function status(c){
+  if(c.review!==c.truth)return 'Needs review'
+  if(c.diagnosis!==c.truth)return 'Corrected'
+  return 'Agreed'
+}
+function row(c){
+  const verdict=status(c)
+  const direction=c.local===c.utc?'Same':c.local<c.utc?'Previous':'Next'
+  const label=verdict==='Agreed'?'good':'bad'
+  return `<tr data-dir="${direction}" data-status="${verdict}"><td>${escape(c.zone)}</td><td>${date(c.instant)}</td><td>${escape(c.local)}</td><td>${direction}</td><td class="${label}">${verdict}</td><td><code>${escape(c.job)}</code></td></tr>`
+}
+
+function example(c){
+  if(!c)return '<p>No date shift was observed in this sample.</p>'
+  return `<div class="case"><span class="kicker">Reproduce · job ${escape(c.job)}</span>
+<p>At <b>${date(c.instant)}</b> the ledger returned <b>${escape(c.local)}</b> in ${escape(c.zone)}. The contract requires ${escape(c.utc)}.</p>
+<code>node replay.mjs ${escape(c.instant)} ${escape(c.zone)}</code></div>`
+}
+
+const filterScript=`
+const rows=Array.from(document.querySelectorAll('tbody tr'))
+const field=id=>document.getElementById(id)
+function filter(){
+  const q=field('search').value.trim().toLowerCase()
+  const scope=field('scope').value
+  let shown=0
+  for(const r of rows){
+    const selected=!scope||scope===r.dataset.dir||scope===r.dataset.status
+    r.hidden=!(selected&&r.textContent.toLowerCase().includes(q))
+    if(!r.hidden)shown++
+  }
+  field('count').textContent=shown+' of '+rows.length+' cases'
+}
+field('scope').addEventListener('change',filter)
+field('search').addEventListener('input',filter)
+`
+
+export function render(rows,trial=false){
+  const check=verify(rows,trial)
+  const first=rows[0],last=rows.at(-1)
+  const {zones,previous,next,same,cases,corrected,misses}=summarize(rows)
+  const count=check.jobs
+  const shifted=check.drift
+  const chart=[['west',previous,'Previous day'],['same',same,'Same day'],['east',next,'Next day']]
+  const commit=/^[a-f0-9]{40}$/.test(first.commit)
+    ? `<a href="https://github.com/QZIRAN/meridian-nightshift/commit/${first.commit}">${first.commit.slice(0,10)}</a>`
+    : 'Uncommitted trial'
+  const ordered=cases.slice().sort((a,b)=>Number(b.review!==b.truth)-Number(a.review!==a.truth)||Number(b.diagnosis!==b.truth)-Number(a.diagnosis!==a.truth))
+  return `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Meridian · ${trial?'Trial':'Morning report'} · ${escape(first.run)}</title>
+<style>${css}</style></head>
+<body><main>
+<header><div class="brand"><span class="mark"></span>Meridian</div><span class="kicker">Billing · UTC contract</span>
+<span class="tag ${trial?'':'night'}">${trial?'Trial · short run':'Morning report · overnight'}</span></header>
+<section class="hero"><h1>${shifted} of ${count} cases crossed a date boundary.</h1>
+<p>${zones} time zones · ${clock(last.elapsedMs)} elapsed · ${date(first.at)} to ${date(last.at)}</p></section>
+<div class="bar" aria-hidden="true">${chart.map(([color,n])=>`<span class="${color}" style="width:${100*n/count}%"></span>`).join('')}</div>
+<div class="legend">${chart.map(([color,n,label])=>`<span><i class="${color}"></i>${label} <b>${n}</b></span>`).join('')}</div>
+<section class="split">
+<article><div class="kicker">Ledger · sample application</div>
+<h2>${shifted?'Review local date accessors':'Keep testing boundaries'}</h2>
+<p>${shifted?'The sample uses the host calendar for a UTC billing rule. Test a UTC conversion before changing the ledger.':'No failing case appeared in these observations.'} No change was applied.</p></article>
+<article><div class="kicker">Agent review · Omega ${escape(first.omega)}</div>
+<h2>${misses} unresolved · ${corrected} corrected</h2><p>The reviewer corrected ${corrected} diagnoses. <strong>${misses}</strong> final answers differ from the independent calendar check.</p></article>
+</section>
+${example(cases.find(c=>c.local!==c.utc))}
+<nav><h2>Case ledger</h2><div class="controls"><input type="search" id="search" aria-label="Search cases" placeholder="Zone, date or job ID">
+<select id="scope" aria-label="Filter cases"><option value="">All cases</option><option>Needs review</option><option>Corrected</option><option>Agreed</option><option>Previous</option><option>Same</option><option>Next</option></select></div></nav>
+<div class="scroll" tabindex="0" role="region" aria-label="Audit results"><table><thead><tr><th>Zone</th><th>Instant</th><th>Ledger day</th><th>Shift</th><th>AI check</th><th>Job</th></tr></thead><tbody>${ordered.map(row).join('')}</tbody></table></div>
+<small id="count" aria-live="polite">${count} of ${count} cases</small>
+<footer><small>${escape(first.run)} · ${commit}</small><small>${trial?'Trial data only. Excluded from six-hour evidence.':'Log checks passed. Human review still required.'}</small></footer>
+</main><script>${filterScript}</script></body></html>`
+}
+
+if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
+  const [source,target,flag]=process.argv.slice(2)
+  const rows=readFileSync(source,'utf8').trim().split(/\r?\n/).map(line=>JSON.parse(line))
+  writeFileSync(target,render(rows,flag==='--trial'),{flag:'wx'})
+}

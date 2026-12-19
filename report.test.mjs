@@ -1,0 +1,53 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {summarize} from './summarize.mjs'
+import {render} from './report.mjs'
+import {verify} from './verify.mjs'
+
+// Test-only rows built in memory. Never publish them as run evidence.
+function sample(){
+  const start={event:'start',run:'trial-unit',at:'2026-12-19T01:00:00.000Z',commit:'working-tree',omega:'unit'}
+  const rows=[start]
+  for(let i=1;i<=8;i++){
+    const zone=i===1?'America/New_York':i===2?'Asia/Tokyo':'Europe/Paris'
+    const time=i===1?'00:01':i===2?'23:59':'12:00'
+    const instant=`2026-03-0${i}T${time}:00Z`
+    const truth=i===1?zone+'=2026-02-28':i===2?zone+'=2026-03-03':'NONE'
+    const common={job:String(i),zone,instant,workflowRunId:'w'+i}
+    rows.push({...common,event:'probe',agent:'diagnose',artifact:'a'+i,trace:'x'+i,answer:i===1?'NONE':truth})
+    rows.push({...common,event:'review',agent:'audit',input:'a'+i,artifact:'b'+i,trace:'y'+i,answer:i===2?'NONE':truth,truth})
+  }
+  rows.push({event:'finish',at:'2026-12-19T01:00:11.000Z',elapsedMs:11000,completed:8,disagreements:2,drift:2})
+  return rows
+}
+
+test('separate corrected mistakes from unresolved ones and preserve controls',()=>{
+  const rows=sample()
+  const {previous,same,next,corrected,misses,zones,cases}=summarize(rows)
+  assert.deepEqual([previous,same,next,corrected,misses,zones],[1,6,1,1,1,3])
+  assert.equal(cases[0].local,'2026-02-28')
+  assert.equal(cases[2].local,'2026-03-03')
+  const html=render(rows,true)
+  assert.match(html,/1 unresolved · 1 corrected/)
+  assert.ok(html.indexOf('data-status="Needs review"')<html.indexOf('data-status="Corrected"'))
+  assert.match(html,/Trial data only/)
+  assert.equal((html.match(/<tr data-dir/g)??[]).length,8)
+})
+test('reject unfinished, relabeled, reused or contradictory data',()=>{
+  assert.throws(()=>render(sample()))
+  for(const change of [
+    a=>a.pop(),a=>{a[3].trace=a[1].trace},a=>{a[2].input='bad'},
+    a=>{a[2].truth='NONE'},a=>{a.at(-1).disagreements=0}
+  ]){
+    const rows=sample()
+    change(rows)
+    assert.throws(()=>verify(rows,true))
+  }
+})
+test('never interpret log metadata as report markup',()=>{
+  const rows=sample()
+  rows[0].run='trial-<script>bad()</script>'
+  const html=render(rows,true)
+  assert.ok(!html.includes('<script>bad()'))
+  assert.match(html,/&lt;script&gt;bad/)
+})
