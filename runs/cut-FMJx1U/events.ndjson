@@ -1,0 +1,17 @@
+{"at":"2026-12-19T14:49:18.293Z","pid":46556,"event":"saved","next":"diagnose"}
+{"at":"2026-12-19T14:49:18.336Z","pid":46556,"event":"request","next":"diagnose"}
+{"at":"2026-12-19T14:49:24.996Z","pid":46556,"event":"saved","next":"audit","diagnose":"America/Los_Angeles=2026-02-28"}
+{"at":"2026-12-19T14:49:25.004Z","pid":46556,"event":"review-input","diagnosis":"America/Los_Angeles=2026-02-28"}
+{"at":"2026-12-19T14:49:25.010Z","pid":46556,"event":"request","next":"audit"}
+{"at":"2026-12-19T14:49:25.020Z","pid":54512,"event":"terminate","target":46556}
+{"at":"2026-12-19T14:49:25.062Z","pid":54512,"event":"exit","target":46556,"code":null,"signal":"SIGKILL"}
+{"at":"2026-12-19T14:49:27.422Z","pid":55364,"event":"review-input","diagnosis":"America/Los_Angeles=2026-02-28"}
+{"at":"2026-12-19T14:49:27.430Z","pid":55364,"event":"request","next":"audit"}
+{"at":"2026-12-19T14:49:31.421Z","pid":55364,"event":"saved","next":"done","diagnose":"America/Los_Angeles=2026-02-28"}
+{"at":"2026-12-19T14:49:31.428Z","pid":55364,"event":"saved","next":"finished","diagnose":"America/Los_Angeles=2026-02-28"}
+{"at":"2026-12-19T14:49:31.434Z","pid":55364,"event":"saved","next":"finished","diagnose":"America/Los_Angeles=2026-02-28"}
+{"at":"2026-12-19T14:49:31.437Z","pid":55364,"event":"answer","diagnose":"America/Los_Angeles=2026-02-28","audit":"America/Los_Angeles=2026-02-28","truth":"America/Los_Angeles=2026-02-28"}
+{"at":"2026-12-19T14:49:31.485Z","pid":54512,"event":"exit","target":55364,"code":0,"signal":null}
+{"at":"2026-12-19T14:49:33.128Z","pid":2388,"event":"answer","diagnose":"America/Los_Angeles=2026-02-28","audit":"America/Los_Angeles=2026-02-28","truth":"America/Los_Angeles=2026-02-28"}
+{"at":"2026-12-19T14:49:33.178Z","pid":54512,"event":"exit","target":2388,"code":0,"signal":null}
+{"at":"2026-12-19T14:49:33.181Z","pid":54512,"event":"verified","requests":[2,1,0]}

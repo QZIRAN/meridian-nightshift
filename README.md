@@ -4,6 +4,43 @@ A billing date can change when the same JavaScript runs in a different time zone
 
 The included sample ledger intentionally uses local date accessors despite a UTC billing contract. The audit does not edit a live billing system. For example, 1 March 2026 at 00:01 UTC is still 28 February in Los Angeles.
 
+## Night Shift evidence
+
+[Play or download the 2:27 demo](https://raw.githubusercontent.com/QZIRAN/meridian-nightshift/main/evidence/demo.mp4) · [Download the offline report](https://github.com/QZIRAN/meridian-nightshift/raw/refs/heads/main/evidence/night.html) · [Overnight log](https://raw.githubusercontent.com/QZIRAN/meridian-nightshift/main/runs/night-NNufDc/events.ndjson) · [Crash log](runs/cut-FMJx1U/events.ndjson) · [Checksums](evidence/SHA256SUMS)
+
+**6 h 05 m 05.062 s, 5,055 cases, 418 time zones.** A single uninterrupted run of [1302b5e](https://github.com/QZIRAN/meridian-nightshift/commit/1302b5e90bbbf59621d3637a608b1ac081edf050) started on December 19, 2026 at 15:20:58.510 UTC and finished at 21:26:03.572 UTC. The process exited with code 0. All 10,112 events and 5,055 local checkpoints were checked. The largest gap between events was 6.388 seconds. The checkpoints remain private. An earlier attempt stopped after about 44 minutes during checkpoint completion. None of its time or work counts toward this run.
+
+| Sample ledger outcome | Cases |
+|---|---:|
+| Previous day | 646 |
+| Same day | 3,381 |
+| Next day | 1,028 |
+
+**Two reviewer errors remain visible.** Open [night.html](evidence/night.html) locally and choose **Needs review**. At 2026-01-01T00:01:00Z, Pacific/Pago_Pago (030502) and Atlantic/Bermuda (030388) were still on December 31. Diagnosis got both right. Review changed both to NONE. The independent calendar check caught the two misses. Fixing the sample ledger does not fix those model errors.
+
+### Recheck the evidence without a model
+
+Run these from the repository root with Node.js 24.22.3 and ICU 78.3 for the original calendar data. [d733494](https://github.com/QZIRAN/meridian-nightshift/commit/d733494f3d80b95bba236cca55454ad0b23a8a7c) supplied the verifier, report renderer and comparison code. This evidence update leaves that code unchanged.
+
+    node verify.mjs runs/night-NNufDc/events.ndjson
+    node report.mjs runs/night-NNufDc/events.ndjson runs/reproduced.html
+    node replay.mjs 2026-01-01T00:01:00Z Pacific/Pago_Pago
+    node replay.mjs 2026-01-01T00:01:00Z Atlantic/Bermuda
+    node compare.mjs runs/night-NNufDc/events.ndjson evidence/comparison
+
+Use a new report filename on repeat runs. The two .mjs files under evidence/comparison are sample snapshots for offline comparison only. They do not replace the root ledger or participate in the live agents. A separate eight-case trial sent the Tokyo year boundary to Tirion through Omega. Its validated UTC candidate fixed all 1,674 date shifts and preserved all 3,381 controls when replayed against the full night. The original answers are unchanged.
+
+**Quality gate unverified.** At recording time, SonarCloud returned HTTP 404 for the default project key on public main. No passing event gate or candidate analysis is claimed. The workflow returned hold and the proposed fix was not applied to the sample application.
+
+### Demo guide
+
+- **0:00** Tirion Build drafts the example selector. Codex adds the missing return and runs regression tests.
+- **0:31** A separate forced stop interrupts the reviewer after the diagnosis was saved. The next process resumes only the review, then another reopens the result. Model requests per process were 2, 1 and 0. This recording preceded [17873a7](https://github.com/QZIRAN/meridian-nightshift/commit/17873a7cf974e961ed48d19e07d5ec7e4cbc7142).
+- **1:01** Post-run verification and both New Year replays. **1:20** The offline report shows each reviewer mistake.
+- **1:43** The separate Tirion trial shows public main at 4263a5f. **2:01** Full replay and a fresh gate lookup at d733494.
+
+The terminal and offline Edge recordings use automated input. The Tirion segment runs at 12x and idle waits are shortened where labeled. The crash test runs in real time. The video shows verification of the full run. The unaltered journal supplies its timestamps.
+
 ## Reproduce locally
 
 Use Node.js 22.18+ and npm. Tested with Node.js 24.22.3, Omega 1.5.0 and llama.cpp b13513. No hosted model key is needed. Install the dependencies from the lock file.
