@@ -80,3 +80,25 @@ test('the summary cannot silently match a different review or an invalid ID',()=
   rows[2].job='other'
   assert.throws(()=>summarize(rows),/different job/)
 })
+
+test('a diagnosis containing HTML cannot terminate the embedded case data',()=>{
+  const rows=sample()
+  const answer='</script><script>alert(1)</script>'
+  rows[1].answer=answer
+  const html=render(rows,true)
+  assert.ok(!html.includes(answer))
+  const entries=JSON.parse(html.split('id="cases">')[1].split('</script>')[0])
+  assert.equal(entries.length,8)
+  assert.equal(entries[0].verdict,'Needs review')
+  const corrected=entries.find(c=>c.job==='1')
+  assert.equal(corrected.diagnosis,answer)
+  assert.equal(corrected.review,corrected.truth)
+  assert.equal(corrected.direction,'Previous')
+})
+test('reject cases that cannot be passed to the local replay command',()=>{
+  for(const [key,value] of [['instant','2026-03-01 00:01:00 GMT'],['zone','+00:00']]){
+    const rows=sample()
+    rows[5][key]=rows[6][key]=value
+    assert.throws(()=>render(rows,true),/unsupported replay zone|Instant must be strictly/)
+  }
+})

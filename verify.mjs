@@ -1,3 +1,4 @@
+import {validateRow} from './validate.mjs'
 import {jobPairs} from './pairs.mjs'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
@@ -6,6 +7,7 @@ import {checkTimeline,review} from './audit.mjs'
 
 // Independent replay uses Intl instead of a subprocess with TZ.
 const calendars=new Map()
+const zones=new Set(Intl.supportedValuesOf('timeZone'))
 function recompute(zone,instant){
   if(!calendars.has(zone))calendars.set(zone,new Intl.DateTimeFormat('sv-SE',{
     timeZone:zone,calendar:'iso8601',year:'numeric',month:'2-digit',day:'2-digit'
@@ -48,6 +50,8 @@ export function verify(rows,trial=false){
       traces.add(item.trace)
     }
     assert.equal(a.artifact,b.input)
+    assert.ok(zones.has(a.zone),'unsupported replay zone')
+    validateRow({instant:a.instant,zone:a.zone,day:a.instant.slice(0,10)})
     const key=a.zone+' '+a.instant
     assert.ok(!seen.has(key)&&!workflows.has(a.workflowRunId))
     seen.add(key)
