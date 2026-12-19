@@ -2,7 +2,7 @@ import {jobPairs} from './pairs.mjs'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {pathToFileURL} from 'node:url'
-import {review} from './audit.mjs'
+import {checkTimeline,review} from './audit.mjs'
 
 // Independent replay uses Intl instead of a subprocess with TZ.
 const calendars=new Map()
@@ -19,13 +19,17 @@ export function verify(rows,trial=false){
   assert.equal(first.event,'start')
   assert.equal(end.event,'finish')
   assert.ok(first.run.startsWith(trial?'trial-':'night-'))
-  if(trial)assert.equal(end.completed,8)
+  assert.equal(first.mode,trial?'--trial':'--night')
+  if(trial){
+    checkTimeline(rows)
+    assert.equal(end.completed,8)
+  }
   else {
     assert.match(first.commit,/^[a-f0-9]{40}$/)
     review(rows)
   }
   assert.equal(rows.length,2*end.completed+2)
-  const seen=new Set(), workflows=new Set(), traces=new Set()
+  const seen=new Set(), workflows=new Set(), traces=new Set(), artifacts=new Set()
   let drift=0,disagreements=0
   for(const [a,b] of jobPairs(rows)){
     assert.equal(a.agent,'diagnose')
@@ -35,7 +39,11 @@ export function verify(rows,trial=false){
       assert.equal(a[name],b[name])
     }
     for(const item of [a,b]){
-      assert.ok(item.trace && item.artifact && item.answer)
+      for(const value of [item.trace,item.artifact,item.answer,item.workflowRunId]){
+        assert.ok(typeof value==='string'&&value.trim())
+      }
+      assert.ok(!artifacts.has(item.artifact),'reused agent artifact')
+      artifacts.add(item.artifact)
       assert.ok(!traces.has(item.trace))
       traces.add(item.trace)
     }

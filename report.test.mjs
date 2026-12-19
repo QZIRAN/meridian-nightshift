@@ -6,7 +6,7 @@ import {verify} from './verify.mjs'
 
 // Test-only rows built in memory. Never publish them as run evidence.
 function sample(){
-  const start={event:'start',run:'trial-unit',at:'2026-12-19T01:00:00.000Z',commit:'working-tree',omega:'unit'}
+  const start={mode:'--trial',event:'start',run:'trial-unit',at:'2026-12-19T01:00:00.000Z',commit:'working-tree',omega:'unit'}
   const rows=[start]
   for(let i=1;i<=8;i++){
     const zone=i===1?'America/New_York':i===2?'Asia/Tokyo':'Europe/Paris'
@@ -18,7 +18,10 @@ function sample(){
     rows.push({...common,event:'review',agent:'audit',input:'a'+i,artifact:'b'+i,trace:'y'+i,answer:i===2?'NONE':truth,truth})
   }
   rows.push({event:'finish',at:'2026-12-19T01:00:11.000Z',elapsedMs:11000,completed:8,disagreements:2,drift:2})
-  return rows
+  return rows.map((row,index)=>({
+    pid:1,model:'fixture',commit:start.commit,omega:start.omega,run:start.run,
+    at:new Date(Date.parse(start.at)+index*500).toISOString(),elapsedMs:index*500,...row
+  }))
 }
 
 test('separate corrected mistakes from unresolved ones and preserve controls',()=>{
@@ -37,7 +40,9 @@ test('separate corrected mistakes from unresolved ones and preserve controls',()
 test('reject unfinished, relabeled, reused or contradictory data',()=>{
   assert.throws(()=>render(sample()))
   for(const change of [
-    a=>a.pop(),a=>{a[3].trace=a[1].trace},a=>{a[2].input='bad'},
+    a=>a[2].elapsedMs=-1,a=>a[2].elapsedMs=499,a=>a[2].model='other',
+    a=>a[4].artifact=a[2].artifact,a=>a[2].pid++,a=>a[0].mode='--night',
+    a=>a.splice(1,4,...a.slice(3,5),...a.slice(1,3)),a=>a.pop(),a=>{a[3].trace=a[1].trace},a=>{a[2].input='bad'},
     a=>{a[2].truth='NONE'},a=>{a.at(-1).disagreements=0}
   ]){
     const rows=sample()
@@ -47,7 +52,7 @@ test('reject unfinished, relabeled, reused or contradictory data',()=>{
 })
 test('never interpret log metadata as report markup',()=>{
   const rows=sample()
-  rows[0].run='trial-<script>bad()</script>'
+  for(const row of rows)row.run='trial-<script>bad()</script>'
   const html=render(rows,true)
   assert.ok(!html.includes('<script>bad()'))
   assert.match(html,/&lt;script&gt;bad/)

@@ -1,3 +1,4 @@
+import {persistCheckpoint} from './persist.mjs'
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
 import {makeWorkflow} from './flow.mjs';
@@ -37,8 +38,10 @@ async function runJob(dir, input, onStep = () => {}, onRequest = () => {}) {
     assert.deepStrictEqual(checkpoint.state.input, input, 'Input changed from previous checkpoint');
   }
 
-  // If audit exists in checkpoint, return it without calling model
-  if (checkpoint && checkpoint.state?.nodes?.audit) {
+  // An audit checkpoint still has a local output step pending.
+  if (checkpoint?.phase === 'finished') {
+    assert.deepEqual(checkpoint.nextNodeIds, []);
+    assert.equal(checkpoint.state.nodes.done, checkpoint.state.nodes.audit.content);
     return {
       diagnose: checkpoint.state.nodes.diagnose?.content,
       audit: checkpoint.state.nodes.audit?.content
@@ -46,23 +49,37 @@ async function runJob(dir, input, onStep = () => {}, onRequest = () => {}) {
   }
 
   const {runtime,workflow,agents} = configure(input, onRequest);
+  let saveFailure;
   const runner = new AgentWorkflowRunner({ runtime, agents, onEvent: (e) => {
     if (e.kind === 'workflow.checkpointed') {
       // Persist checkpoint and notify onStep after saving
-      const tmp = checkpointPath + '.tmp';
-      fs.writeFileSync(tmp, JSON.stringify(e.checkpoint), {flush:true});
-      fs.renameSync(tmp, checkpointPath);
-      checkpoint = e.checkpoint;
-      onStep(e.checkpoint, e.workflowRunId);
+      if (saveFailure) throw saveFailure;
+      try {
+        persistCheckpoint(checkpointPath, e.checkpoint);
+        checkpoint = e.checkpoint;
+        onStep(e.checkpoint, e.workflowRunId);
+      } catch (error) {
+        saveFailure = error;
+        throw error;
+      }
     }
   }});
 
-  const result = checkpoint
-    ? await runner.resume(workflow, {input}, {checkpoint})
-    : await runner.run(workflow, {input});
+  let result;
+  try {
+    result = checkpoint
+      ? await runner.resume(workflow, {input}, {checkpoint})
+      : await runner.run(workflow, {input});
+  } catch (error) {
+    throw saveFailure ?? error;
+  }
+  // Omega can resolve with a generic failure after a synchronous event error.
+  if (saveFailure) throw saveFailure;
   if (result.status !== 'succeeded') throw new Error(result.error?.message ?? 'Workflow failed');
 
-  // Return diagnose and audit content
+  assert.equal(checkpoint.phase, 'finished');
+  assert.deepEqual(checkpoint.nextNodeIds, []);
+  assert.equal(checkpoint.state.nodes.done, checkpoint.state.nodes.audit.content);
   return {
     diagnose: checkpoint.state.nodes.diagnose.content,
     audit: checkpoint.state.nodes.audit.content

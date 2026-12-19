@@ -1,22 +1,36 @@
 import {readFileSync} from 'node:fs'
 import {pathToFileURL} from 'node:url'
 import assert from 'node:assert/strict'
+export function checkTimeline(rows){
+  const first=rows[0],start=Date.parse(first.at)
+  assert.ok(Number.isSafeInteger(first.pid)&&first.pid>0,'invalid PID')
+  for(const key of ['run','commit','omega','model']){
+    assert.ok(typeof first[key]==='string'&&first[key].trim(),key)
+  }
+  let previous=start,elapsed=0
+  for(const r of rows){
+    const time=Date.parse(r.at)
+    assert.equal(new Date(time).toISOString(),r.at)
+    assert.ok(Number.isSafeInteger(r.elapsedMs)&&r.elapsedMs>=elapsed,'invalid elapsed time')
+    assert.ok(time>=previous && Math.abs(time-start-r.elapsedMs)<5000,'clock anomaly')
+    previous=time
+    elapsed=r.elapsedMs
+    for(const k of ['run','pid','commit','omega','model'])assert.equal(r[k],first[k],k)
+  }
+}
+
 export function review(rows, now=Date.now()){
   const first=rows.at(0),last=rows.at(-1)
   assert.equal(first?.event,'start')
   assert.equal(last?.event,'finish')
-  assert.ok(first.run && first.pid && first.commit && first.omega)
+  checkTimeline(rows)
   const start=Date.parse(first.at)
   const end=Date.parse(last.at)
   assert.ok(start>=Date.parse('2026-12-17T00:01:00+05:30') && end<=Math.min(now,Date.parse('2026-12-23T23:59:00+05:30')),'outside verified interval')
-  let previous=start, lastWork=start
+  let lastWork=start
   const tasks=new Map()
   for(const [i,r] of rows.entries()){
     const time=Date.parse(r.at)
-    assert.equal(new Date(time).toISOString(),r.at)
-    assert.ok(time>=previous && Math.abs(time-start-r.elapsedMs)<5000,'clock anomaly')
-    previous=time
-    for(const k of ['run','pid','commit','omega'])assert.equal(r[k],first[k],k)
     if(i===0||i===rows.length-1) continue
     assert.ok(['probe','review','checkpoint','error'].includes(r.event),'inspect unexpected event')
     if(['probe','review'].includes(r.event)){

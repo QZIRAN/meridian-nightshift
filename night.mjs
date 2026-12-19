@@ -1,3 +1,4 @@
+import {failureDetails} from './persist.mjs'
 import { schedule } from './schedule.mjs';
 import { processJob } from './process-job.mjs';
 import { startRun } from './journal.mjs';
@@ -28,8 +29,10 @@ for (const job of jobIterator) {
       console.log({completed, drift, disagreements, elapsedMs:elapsed()});
     }
     if (finished(mode, completed, elapsed())) break;
-  } catch {
-    log('error', { job: job.id, code: 'JOB_FAILED' });
+  } catch (error) {
+    const failure = { job: job.id, code: 'JOB_FAILED', ...failureDetails(error) };
+    console.error(failure);
+    log('error', failure);
     process.exit(1);
   }
 }
