@@ -47,8 +47,18 @@ Filter the case ledger by date direction, time zone or job ID. "Corrected" means
 
     node replay.mjs 2026-03-01T00:01:00Z America/Los_Angeles
 
+## Quality handoff
+
+Run npm run handoff with Git on PATH and public network access. Omega reads a single gate snapshot, then recommends an action. Both tools are read-only and safe to repeat. The SDK may warn about the absence of a durable tool journal here. This one-shot workflow is separate from the checkpointed overnight run.
+
+- **hold** (exit 2) when the latest public main analysis is missing, stale or inconsistent. The default SonarCloud EU project key is QZIRAN_meridian-nightshift. Set SONAR_PROJECT_KEY only to the actual project key if different.
+- **repair** (exit 2) on a failing gate. Take the failed metrics and rule counts into Tirion. Counts sample up to 20 open issues on main, which may have changed since analysis. Issue descriptions stay out of the plan.
+- **review** (exit 0) requires a matching analysis revision, OK conditions and a second Git check for a moving branch. Confirm the assigned event gate in SonarCloud. The command cannot certify event enrollment, merge code or submit a project.
+
+For the underlying snapshot alone, run npm run gate. Neither command uses a Sonar token.
+
 ## Development disclosure
 
-Built during WeMakeDevs Night Shift. Tirion CLI in Build mode with a local Qwen model generated the initial comparison and validation modules, both Omega agents and their workflow, the checkpoint runner, case generator, per-job logging code, night loop, report summarizer and example selection function. Tirion ran offline and returned code blocks. OpenAI Codex supplied prompts, extracted the code, built the sample, integration tests and evidence checks, and corrected issues including UTC parsing, agent handoff, structured output, atomic writes, time units and resume logic. Codex implemented the schedule interleaving, journal, duration check, verification CLI, offline HTML, and replay command. Codex corrected the summary to compare each observed day with its own UTC date, fixed a missing early return in example selection and added a second local port for isolated testing. The crash experiment was informed by [Omega cookbook example 39](https://github.com/future-agi/omega/tree/main/examples/cookbook/39-crash-safe-workflow).
+Built during WeMakeDevs Night Shift. Tirion CLI in Build mode with a local Qwen model generated the initial comparison and validation modules, both Omega agents and their workflow, the checkpoint runner, case generator, per-job logging code, night loop, report summarizer example selection function, Sonar status reader and Omega quality handoff. Tirion ran offline and returned code blocks. OpenAI Codex supplied prompts, extracted the code, built the sample, integration tests and evidence checks, and corrected issues including UTC parsing, agent handoff, structured output, atomic writes, time units and resume logic. Codex implemented the schedule interleaving, journal, duration check, verification CLI, offline HTML, and replay command. Codex corrected the summary to compare each observed day with its own UTC date, fixed a missing early return in example selection and added a second local port for isolated testing. Codex also added unique job checks, wired the public APIs, rejected unknown gate results and corrected duplicate gate reads. The crash experiment was informed by [Omega cookbook example 39](https://github.com/future-agi/omega/tree/main/examples/cookbook/39-crash-safe-workflow).
 
 MIT covers this repository. Model weights, inference software and npm packages are separately distributed under their own licenses.
