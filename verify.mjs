@@ -1,0 +1,61 @@
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import {pathToFileURL} from 'node:url'
+import {review} from './audit.mjs'
+
+// Independent replay uses Intl instead of a subprocess with TZ.
+const calendars=new Map()
+function recompute(zone,instant){
+  if(!calendars.has(zone))calendars.set(zone,new Intl.DateTimeFormat('sv-SE',{
+    timeZone:zone,calendar:'iso8601',year:'numeric',month:'2-digit',day:'2-digit'
+  }))
+  const day=calendars.get(zone).format(new Date(instant))
+  return day===instant.slice(0,10)?'NONE':zone+'='+day
+}
+
+export function verify(rows,trial=false){
+  const first=rows[0], end=rows.at(-1)
+  assert.equal(first.event,'start')
+  assert.equal(end.event,'finish')
+  assert.ok(first.run.startsWith(trial?'trial-':'night-'))
+  if(trial)assert.equal(end.completed,8)
+  else {
+    assert.match(first.commit,/^[a-f0-9]{40}$/)
+    review(rows)
+  }
+  assert.equal(rows.length,2*end.completed+2)
+  const seen=new Set(), workflows=new Set(), traces=new Set()
+  let drift=0,disagreements=0
+  for(let i=1;i<rows.length-1;i+=2){
+    const a=rows[i],b=rows[i+1]
+    assert.equal(a.event,'probe')
+    assert.equal(b.event,'review')
+    assert.equal(a.agent,'diagnose')
+    assert.equal(b.agent,'audit')
+    for(const name of ['zone','instant','job','workflowRunId']){
+      assert.ok(a[name])
+      assert.equal(a[name],b[name])
+    }
+    for(const item of [a,b]){
+      assert.ok(item.trace && item.artifact && item.answer)
+      assert.ok(!traces.has(item.trace))
+      traces.add(item.trace)
+    }
+    assert.equal(a.artifact,b.input)
+    const key=a.zone+' '+a.instant
+    assert.ok(!seen.has(key)&&!workflows.has(a.workflowRunId))
+    seen.add(key)
+    workflows.add(a.workflowRunId)
+    assert.equal(b.truth,recompute(b.zone,b.instant),key)
+    if(b.truth!=='NONE')drift++
+    if(a.answer!==b.truth||b.answer!==b.truth)disagreements++
+  }
+  assert.equal(drift,end.drift)
+  assert.equal(disagreements,end.disagreements)
+  return {mode:trial?'trial':'night',jobs:seen.size,drift,disagreements,elapsedMs:end.elapsedMs,manualReview:true}
+}
+
+if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
+  const rows=readFileSync(process.argv[2],'utf8').trim().split(/\r?\n/).map(line=>JSON.parse(line))
+  console.log(verify(rows,process.argv[3]==='--trial'))
+}

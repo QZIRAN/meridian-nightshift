@@ -1,0 +1,41 @@
+# Meridian
+
+A billing date can change when the same JavaScript runs in a different time zone. Meridian finds the exact instant, machine zone and calendar day that reproduce the error, then checks an AI diagnosis against the actual program.
+
+The included sample ledger intentionally uses local date accessors despite a UTC billing contract. The audit does not edit a live billing system. For example, 1 March 2026 at 00:01 UTC is still 28 February in Los Angeles.
+
+## Reproduce locally
+
+Use Node.js 22.18+ and npm. Tested with Node.js 24.22.3, Omega 1.5.0 and llama.cpp b13513. No hosted model key is needed. Install the dependencies from the lock file.
+
+    npm ci --ignore-scripts
+    npm test
+
+For live runs, download [Qwen3 4B Instruct 2507 Q4_K_M](https://huggingface.co/unsloth/Qwen3-4B-Instruct-2507-GGUF/tree/a06e946bb6b655725eafa393f4a9745d460374c9) separately. The tested GGUF has SHA-256 digest 3605803b982cb64aead44f6c1b2ae36e3acdb41d8e46c8a94c6533bc4c67e597. In a separate terminal start [llama.cpp](https://github.com/ggml-org/llama.cpp/releases/tag/b13513) with the path to that file.
+
+    llama-server -m Qwen3-4B-Instruct-2507-Q4_K_M.gguf -a coder --host 127.0.0.1 --port 9931 -c 10240 -ctk q8_0 -ctv q8_0 -fa on -np 1 -t 4 --jinja
+
+Run the following from the repository root. Each command creates a fresh directory under runs/. Keep this directory private until you have reviewed it.
+
+    npm run cut
+    npm run trial
+    node verify.mjs runs/trial-REPLACE/events.ndjson --trial
+
+The cut test launches a child process and kills it after the HTTP client begins sending the audit request. A second process resumes the Omega checkpoint. A third reads the completed result. The test checks the review input, model outputs, changed-input rejection and request counts of 2, 1 and 0. The interrupted request may still consume inference time. Already checkpointed work must survive.
+
+## Unattended audit
+
+Use a clean Git checkout with the model server running. Allow at least 6 hours 5 minutes, plus time for the last job. Keep the machine awake. Use a separate checkout for development.
+
+    npm run night
+    node verify.mjs runs/night-REPLACE/events.ndjson
+
+Each case runs the sample in two separate Node processes, one in UTC and one in an IANA time zone. Omega sends the observed pairs to a diagnosis agent and passes its response to a review agent. Both can choose the observed local pair or NONE. UTC is the reference. The model never receives the answer key. A deterministic check records disagreements even if both agents make the same mistake. A separate verifier uses Intl to check recorded results, including control cases.
+
+The schedule mixes month boundaries, noon controls and leap years. A timed run covers a prefix of the schedule. A failed job must not be counted as a finished shift. A resumed short job and a continuous shift are separate tests. The logs provide evidence for human review, not proof that nobody intervened.
+
+## Development disclosure
+
+Built during WeMakeDevs Night Shift. Tirion CLI in Build mode with a local Qwen model generated the initial comparison and validation modules, both Omega agents and their workflow, the checkpoint runner, case generator, per-job logging code and night loop. Tirion ran offline and returned code blocks. OpenAI Codex supplied prompts, extracted the code, built the sample, integration tests and evidence checks, and corrected issues including UTC parsing, agent handoff, structured output, atomic writes, time units and resume logic. Codex implemented the schedule interleaving, journal, duration check and verification CLI. The crash experiment was informed by [Omega cookbook example 39](https://github.com/future-agi/omega/tree/main/examples/cookbook/39-crash-safe-workflow).
+
+MIT covers this repository. Model weights, inference software and npm packages are separately distributed under their own licenses.
