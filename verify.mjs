@@ -1,3 +1,4 @@
+import {jobPairs} from './pairs.mjs'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {pathToFileURL} from 'node:url'
@@ -26,13 +27,10 @@ export function verify(rows,trial=false){
   assert.equal(rows.length,2*end.completed+2)
   const seen=new Set(), workflows=new Set(), traces=new Set()
   let drift=0,disagreements=0
-  for(let i=1;i<rows.length-1;i+=2){
-    const a=rows[i],b=rows[i+1]
-    assert.equal(a.event,'probe')
-    assert.equal(b.event,'review')
+  for(const [a,b] of jobPairs(rows)){
     assert.equal(a.agent,'diagnose')
     assert.equal(b.agent,'audit')
-    for(const name of ['zone','instant','job','workflowRunId']){
+    for(const name of ['zone','instant','workflowRunId']){
       assert.ok(a[name])
       assert.equal(a[name],b[name])
     }

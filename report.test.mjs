@@ -52,3 +52,26 @@ test('never interpret log metadata as report markup',()=>{
   assert.ok(!html.includes('<script>bad()'))
   assert.match(html,/&lt;script&gt;bad/)
 })
+
+test('no later pair can reuse any earlier job ID, even with a new workflow and trace',()=>{
+  for(let i=1;i<17;i+=2){
+    for(let j=i+2;j<17;j+=2){
+      const rows=sample()
+      rows[j].job=rows[j+1].job=rows[i].job
+      assert.throws(()=>verify(rows,true),/Duplicate job ID/)
+      assert.throws(()=>summarize(rows),/Duplicate job ID/)
+      assert.throws(()=>render(rows,true),/Duplicate job ID/)
+    }
+  }
+})
+test('the summary cannot silently match a different review or an invalid ID',()=>{
+  for(const invalid of [null,undefined,123,'',' ',{},' 1']){
+    const rows=sample()
+    rows[1].job=rows[2].job=invalid
+    assert.throws(()=>verify(rows,true),/Invalid job ID/)
+    assert.throws(()=>summarize(rows),/Invalid job ID/)
+  }
+  const rows=sample()
+  rows[2].job='other'
+  assert.throws(()=>summarize(rows),/different job/)
+})

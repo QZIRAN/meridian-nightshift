@@ -21,3 +21,8 @@ for(const [label,change] of Object.entries({
   truncated:r=>r.pop(),revision:r=>r[4].commit='other'
 }))test(label,()=>{const rows=fixture();change(rows);assert.throws(()=>review(rows,epoch+21600000))})
 test('future',()=>assert.throws(()=>review(fixture(),epoch)))
+test('night audit rejects repeated paired jobs with fresh workflow IDs',()=>{
+  const rows=fixture()
+  rows[3].job=rows[4].job=rows[1].job
+  assert.throws(()=>review(rows,epoch+21600000),/repeated probe/)
+})
