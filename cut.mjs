@@ -1,5 +1,7 @@
+import {basename} from 'node:path'
+import {newCut,cutWorker,closeCut,regularFile} from './run-paths.mjs'
 import {channel} from 'node:diagnostics_channel'
-import {mkdtempSync, mkdirSync, readFileSync, appendFileSync} from 'node:fs'
+import {readFileSync, appendFileSync} from 'node:fs'
 import {fork} from 'node:child_process'
 import {once} from 'node:events'
 import {fileURLToPath} from 'node:url'
@@ -7,10 +9,8 @@ import assert from 'node:assert/strict'
 import {observe} from './observe.mjs'
 import {runJob} from './runner.mjs'
 
-const base='runs'
-mkdirSync(base,{recursive:true})
-const dir=process.send ? process.argv[2] : mkdtempSync(base+'/cut-')
-const events=dir+'/events.ndjson'
+const dir=process.send ? cutWorker((await once(process,'message'))[0]) : newCut()
+const events=regularFile(dir,'events.ndjson',true)
 function present(row){
   const prefix=row.at.slice(11,23)+' UTC   '+String(row.pid).padStart(6)+'   '
   switch(row.event){
@@ -56,7 +56,7 @@ if(process.send){
   await assert.rejects(runJob(dir,{...input,expected:'changed'},()=>{}))
 }else{
   async function attempt(cut){
-    const child=fork(fileURLToPath(import.meta.url),[dir],{timeout:150000})
+    const child=fork(fileURLToPath(import.meta.url),[],{timeout:150000,windowsHide:true})
     const done=once(child,'exit')
     if(cut)child.once('message',m=>{
       if(m==='inflight') {
@@ -64,6 +64,7 @@ if(process.send){
         child.kill('SIGKILL')
       }
     })
+    child.send(basename(dir))
     const [code,signal]=await done
     log('exit',{target:child.pid,code,signal})
     if(cut)assert.equal(signal,'SIGKILL')
@@ -73,14 +74,14 @@ if(process.send){
   console.log('Evidence:',dir)
   console.log('Start   |  Check the UTC billing date in Los Angeles')
   const first=await attempt(true)
-  const state=JSON.parse(readFileSync(dir+'/checkpoint.json','utf8'))
+  const state=JSON.parse(readFileSync(regularFile(dir,'checkpoint.json'),'utf8'))
   assert.deepEqual(state.nextNodeIds,['audit'])
   assert.ok(state.state.nodes.diagnose.content)
   console.log('Resume  |  Read the saved diagnosis in a new process')
   const second=await attempt(false)
   console.log('Replay  |  Open the completed job in a third process')
   const third=await attempt(false)
-  const rows=readFileSync(events,'utf8').trim().split('\n').map(line=>JSON.parse(line))
+  const rows=readFileSync(regularFile(dir,'events.ndjson'),'utf8').trim().split('\n').map(line=>JSON.parse(line))
   const requests=pid=>rows.filter(r=>r.pid===pid&&r.event==='request')
   assert.deepEqual(requests(first).map(r=>r.next),['diagnose','audit'])
   assert.deepEqual(requests(second).map(r=>r.next),['audit'])
@@ -88,5 +89,6 @@ if(process.send){
     [state.state.nodes.diagnose.content,state.state.nodes.diagnose.content])
   assert.equal(requests(third).length,0)
   for(const r of rows.filter(r=>r.event==='answer'))assert.equal(r.diagnose,state.state.nodes.diagnose.content)
+  closeCut(dir)
   log('verified',{requests:[first,second,third].map(pid=>requests(pid).length)})
 }

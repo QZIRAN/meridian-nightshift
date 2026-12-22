@@ -1,0 +1,20 @@
+{
+  "issues": [
+    {
+      "rule": "javascript:S1",
+      "message": "private issue text"
+    },
+    {
+      "rule": "javascript:S1",
+      "message": "untrusted text"
+    },
+    {
+      "rule": "javascript:S2",
+      "message": "not for output"
+    }
+  ],
+  "expected": {
+    "javascript:S1": 2,
+    "javascript:S2": 1
+  }
+}

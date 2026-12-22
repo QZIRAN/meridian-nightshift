@@ -30,7 +30,7 @@ Run these from the repository root with Node.js 24.22.3 and ICU 78.3 for the ori
 
 Use a new report filename on repeat runs. The two .mjs files under evidence/comparison are sample snapshots for offline comparison only. They do not replace the root ledger or participate in the live agents. A separate eight-case trial sent the Tokyo year boundary to Tirion through Omega. Its validated UTC candidate fixed all 1,674 date shifts and preserved all 3,381 controls when replayed against the full night. The original answers are unchanged.
 
-**Quality gate unverified.** At recording time, SonarCloud returned HTTP 404 for the default project key on public main. No passing event gate or candidate analysis is claimed. The workflow returned hold and the proposed fix was not applied to the sample application.
+**Quality gate unverified.** At recording time, SonarCloud returned HTTP 404 for the default project key on public main. On December 22, 2026 the first main analysis of fa45bee returned NONE (not computed). No passing event gate or candidate analysis is claimed. The workflow returned hold and the proposed fix was not applied to the sample application.
 
 ### Demo guide
 
@@ -124,3 +124,9 @@ For the underlying snapshot alone, run npm run gate. Neither command uses a Sona
 Built during WeMakeDevs Night Shift. Tirion CLI in Build mode with a local Qwen model generated the initial comparison and validation modules, both Omega agents and their workflow, the checkpoint runner, case generator, per-job logging code, night loop, report summarizer, example selection function, Sonar status reader, Omega quality handoff, checkpoint comparison and four-step repair workflow. Tirion ran offline and returned code blocks. OpenAI Codex supplied prompts, extracted the code, built the sample, integration tests and evidence checks, and corrected issues including UTC parsing, agent handoff, structured output, atomic writes, time units and resume logic. Codex implemented the schedule interleaving, journal, duration check, verification CLI, offline HTML with paginated case inspection, and replay command. Codex corrected the summary to compare each observed day with its own UTC date, fixed a missing early return in example selection and added a second local port for isolated testing. Codex also added unique job checks, wired the public APIs, rejected unknown gate results and corrected duplicate gate reads, tightened timeline validation, integrated checkpoint reconciliation and added bounded retries for a locked checkpoint destination. In the repair workflow, the initial Tirion scaffold had placeholder tool results. Codex replaced those with real callbacks, implemented the local CLI adapter, restricted the accepted edit and added the per-zone comparison and receipt. The crash experiment was informed by [Omega cookbook example 39](https://github.com/future-agi/omega/tree/main/examples/cookbook/39-crash-safe-workflow).
 
 MIT covers this repository. Model weights, inference software and npm packages are separately distributed under their own licenses.
+
+### Post-run review
+
+Codex updated the gate checks, local run selection, crash-test transport and offline report after capture. The report was regenerated from the original journal with content hashes for its CSS and script. The recorded run, crash journal and video are unchanged. Any new revision needs its own cloud result.
+
+Run verify, audit and reconcile from the directory containing runs/. Use runs/night-XXXXXX/events.ndjson for audit or verify and its parent for reconcile. Replace XXXXXX with the exact six-character run suffix. For verify and reconcile on a trial, use trial-XXXXXX and append --trial. Keep each run in a private, trusted directory with regular files and no links.

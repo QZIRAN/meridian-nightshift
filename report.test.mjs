@@ -1,3 +1,4 @@
+import {createHash} from 'node:crypto'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {summarize} from './summarize.mjs'
@@ -9,11 +10,14 @@ import {verify} from './verify.mjs'
 function sample(){
   const start={mode:'--trial',event:'start',run:'trial-unit',at:'2026-12-19T01:00:00.000Z',commit:'working-tree',omega:'unit'}
   const rows=[start]
+  const shifts=[
+    {zone:'America/New_York',time:'00:01',day:'2026-02-28'},
+    {zone:'Asia/Tokyo',time:'23:59',day:'2026-03-03'}
+  ]
   for(let i=1;i<=8;i++){
-    const zone=i===1?'America/New_York':i===2?'Asia/Tokyo':'Europe/Paris'
-    const time=i===1?'00:01':i===2?'23:59':'12:00'
+    const {zone,time,day}=shifts[i-1]??{zone:'Europe/Paris',time:'12:00'}
     const instant=`2026-03-0${i}T${time}:00Z`
-    const truth=i===1?zone+'=2026-02-28':i===2?zone+'=2026-03-03':'NONE'
+    const truth=day?zone+'='+day:'NONE'
     const common={job:String(i),zone,instant,workflowRunId:'w'+i}
     rows.push({...common,event:'probe',agent:'diagnose',artifact:'a'+i,trace:'x'+i,answer:i===1?'NONE':truth})
     rows.push({...common,event:'review',agent:'audit',input:'a'+i,artifact:'b'+i,trace:'y'+i,answer:i===2?'NONE':truth,truth})
@@ -111,4 +115,17 @@ test('select only a confirmed mismatch for the repair worker',()=>{
   assert.throws(()=>collectEvidence(rows,true),/No independently confirmed shift/)
   rows.pop()
   assert.throws(()=>collectEvidence(rows,true))
+})
+
+test('offline report admits exactly the rendered styles and executable script',()=>{
+  const html=render(sample(),true)
+  const policy=html.split('Content-Security-Policy" content="')[1].split('"')[0]
+  for(const [tag,source] of [['style','style-src'],['script','script-src']]){
+    const block=html.split('<'+tag+'>')[1].split('</'+tag+'>')[0]
+    const expected=createHash('sha256').update(block).digest('base64')
+    assert.ok(policy.split('; ').includes(source+" 'sha256-"+expected+"'"))
+  }
+  assert.doesNotMatch(html,/unsafe-inline| style=| tabindex=/i)
+  assert.match(html,/<h2 id="place">Case details<\/h2>/)
+  assert.match(html,/\.bar \.west\{width:12\.5%\}/)
 })

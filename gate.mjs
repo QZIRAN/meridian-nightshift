@@ -19,26 +19,25 @@ async function sampleRules(project, getJson) {
   }
 }
 
+// Pin the ID as a string. A new analysis can target the same Git commit.
+export async function latestMainAnalysisId(project, commit, getJson) {
+  const response = await getJson('/api/project_analyses/search', { project, branch: 'main', ps: 1 });
+  if (!Array.isArray(response?.analyses)) return undefined;
+  const latest = response.analyses[0];
+  if (typeof commit !== 'string' || !/^[a-f0-9]{40}$/.test(commit) || latest?.revision !== commit) return undefined;
+  if (typeof latest.key !== 'string' || !/^[\w-]{1,128}$/.test(latest.key)) return undefined;
+  return latest.key;
+}
+
 export async function inspectGate(project, commit, getJson) {
   try {
-    const analysesResponse = await getJson('/api/project_analyses/search', {
-      project,
-      branch: 'main',
-      ps: 1
-    });
-
-    if (!Array.isArray(analysesResponse?.analyses) || !analysesResponse.analyses[0]) {
-      return { status: 'UNVERIFIED', releasable: false, reason: 'No matching analysis' };
-    }
-
-    const analysis = analysesResponse.analyses[0];
-
-    if (typeof analysis.key !== 'string' || !/^[\w-]{1,128}$/.test(analysis.key) || !/^[a-f0-9]{40}$/.test(commit) || analysis.revision !== commit) {
+    const analysisId = await latestMainAnalysisId(project, commit, getJson);
+    if (!analysisId) {
       return { status: 'UNVERIFIED', releasable: false, reason: 'No matching analysis' };
     }
 
     const projectStatusResponse = await getJson('/api/qualitygates/project_status', {
-      analysisId: analysis.key
+      analysisId
     });
 
     if (!projectStatusResponse || !projectStatusResponse.projectStatus) {
@@ -51,14 +50,14 @@ export async function inspectGate(project, commit, getJson) {
     if (status === 'ERROR') {
       const failedMetrics = (Array.isArray(projectStatus.conditions) ? projectStatus.conditions : [])
         .filter(cond => cond?.status === 'ERROR')
-        .map(cond => cond.metricKey).filter(key => typeof key === 'string' && /^[a-zA-Z0-9_]{1,128}$/.test(key));
+        .map(cond => cond.metricKey).filter(key => typeof key === 'string' && /^\w{1,128}$/.test(key));
 
       const ruleCounts = await sampleRules(project, getJson);
 
       return {
         status,
         releasable: false,
-        analysisId: analysis.key,
+        analysisId,
         failedMetrics,
         ruleCounts
       };
@@ -66,7 +65,10 @@ export async function inspectGate(project, commit, getJson) {
 
     if (status !== 'OK') {
       return { status: ['WARN','NONE'].includes(status) ? status : 'UNVERIFIED',
-        releasable: false, analysisId: analysis.key };
+        releasable: false, analysisId };
+    }
+    if (projectStatus.ignoredConditions !== undefined && projectStatus.ignoredConditions !== false) {
+      return {status: 'UNVERIFIED', releasable: false, analysisId, reason: 'Some gate conditions may be ignored'};
     }
     if (!Array.isArray(projectStatus.conditions) || !projectStatus.conditions.length ||
         projectStatus.conditions.some(condition => condition?.status !== 'OK')) {
@@ -75,7 +77,7 @@ export async function inspectGate(project, commit, getJson) {
     return {
       status: 'OK',
       releasable: true,
-      analysisId: analysis.key,
+      analysisId,
       failedMetrics: [],
       ruleCounts: {}
     };

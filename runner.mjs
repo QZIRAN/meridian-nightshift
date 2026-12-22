@@ -1,3 +1,4 @@
+import {regularFile} from './run-paths.mjs'
 import {persistCheckpoint} from './persist.mjs'
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
@@ -29,9 +30,10 @@ function configure(input, onRequest) {
 }
 
 async function runJob(dir, input, onStep = () => {}, onRequest = () => {}) {
-  const checkpointPath = `${dir}/checkpoint.json`;
-
   fs.mkdirSync(dir, {recursive:true});
+  assert.ok(fs.lstatSync(dir).isDirectory(), 'Expected a local job directory');
+  const checkpointPath = regularFile(dir,'checkpoint.json',true);
+  regularFile(dir,'checkpoint.json.tmp',true);
   let checkpoint = null;
   if (fs.existsSync(checkpointPath)) {
     checkpoint = JSON.parse(fs.readFileSync(checkpointPath,'utf8'));

@@ -1,10 +1,11 @@
+import {gitExecutable} from './git-executable.mjs'
 import {appendFileSync, mkdirSync, mkdtempSync, readFileSync} from 'node:fs'
 import {join,basename} from 'node:path'
 import {execFileSync} from 'node:child_process'
 import {performance} from 'node:perf_hooks'
 
 function git(...args){
-  return execFileSync('git',args,{encoding:'utf8',stdio:['ignore','pipe','pipe']}).trim()
+  return execFileSync(gitExecutable(),args,{windowsHide:true,encoding:'utf8',stdio:['ignore','pipe','pipe']}).trim()
 }
 function revision(mode){
   try{

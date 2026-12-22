@@ -1,3 +1,4 @@
+import {regularFile,selectEvidence} from './run-paths.mjs'
 import assert from 'node:assert/strict'
 import {readFileSync, readdirSync} from 'node:fs'
 import {join} from 'node:path'
@@ -7,7 +8,7 @@ import {verify} from './verify.mjs'
 import {matchCheckpoint} from './checkpoint.mjs'
 
 export function reconcile(root,trial=false){
-  const rows=readFileSync(join(root,'events.ndjson'),'utf8').trim().split(/\r?\n/).map(line=>JSON.parse(line))
+  const rows=readFileSync(regularFile(root,'events.ndjson'),'utf8').trim().split(/\r?\n/).map(line=>JSON.parse(line))
   const summary=verify(rows,trial)
   const directories=readdirSync(root,{withFileTypes:true}).filter(e=>e.isDirectory()||e.isSymbolicLink())
   assert.ok(directories.every(e=>e.isDirectory()&&/^\d{6}$/.test(e.name)),'unexpected job folder')
@@ -21,7 +22,7 @@ export function reconcile(root,trial=false){
     assert.equal(probe.job,id,'schedule ID mismatch')
     assert.equal(probe.zone,zone,'schedule zone mismatch')
     assert.equal(probe.instant,instant,'schedule time mismatch')
-    const cp=JSON.parse(readFileSync(join(root,id,'checkpoint.json'),'utf8'))
+    const cp=JSON.parse(readFileSync(regularFile(join(root,id),'checkpoint.json'),'utf8'))
     assert.match(cp.id,/^workflow_checkpoint_[a-z0-9-]+$/)
     assert.ok(!ids.has(cp.id),'checkpoint repeated')
     ids.add(cp.id)
@@ -35,6 +36,5 @@ export function reconcile(root,trial=false){
 }
 
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
-  assert.ok(process.argv.length===3||(process.argv.length===4&&process.argv[3]==='--trial'))
-  console.log(reconcile(process.argv[2],process.argv[3]==='--trial'))
+  console.log(reconcile(selectEvidence(process.argv.slice(2),true),process.argv[3]==='--trial'))
 }

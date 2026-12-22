@@ -1,3 +1,4 @@
+import {selectEvidence} from './run-paths.mjs'
 import {readFileSync} from 'node:fs'
 import {pathToFileURL} from 'node:url'
 import assert from 'node:assert/strict'
@@ -54,4 +55,4 @@ export function review(rows, now=Date.now()){
   return {jobs:tasks.size,elapsedMs:last.elapsedMs,errors:rows.filter(x=>x.event==='error').length,requiresManualReview:true}
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href)
-  console.log(review(readFileSync(process.argv[2],'utf8').trim().split(/\r?\n/).map(x=>JSON.parse(x))))
+  console.log(review(readFileSync(selectEvidence(process.argv.slice(2),false,false),'utf8').trim().split(/\r?\n/).map(x=>JSON.parse(x))))

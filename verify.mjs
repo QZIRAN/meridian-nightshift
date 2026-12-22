@@ -1,3 +1,4 @@
+import {selectEvidence} from './run-paths.mjs'
 import {validateRow} from './validate.mjs'
 import {jobPairs} from './pairs.mjs'
 import assert from 'node:assert/strict'
@@ -14,6 +15,18 @@ function recompute(zone,instant){
   }))
   const day=calendars.get(zone).format(new Date(instant))
   return day===instant.slice(0,10)?'NONE':zone+'='+day
+}
+
+function trackArtifacts(a, b, artifacts, traces) {
+  for (const item of [a, b]) {
+    for (const value of [item.trace, item.artifact, item.answer, item.workflowRunId]) {
+      assert.ok(typeof value === 'string' && value.trim());
+    }
+    assert.ok(!artifacts.has(item.artifact), 'reused agent artifact');
+    artifacts.add(item.artifact);
+    assert.ok(!traces.has(item.trace));
+    traces.add(item.trace);
+  }
 }
 
 export function verify(rows,trial=false){
@@ -40,15 +53,7 @@ export function verify(rows,trial=false){
       assert.ok(a[name])
       assert.equal(a[name],b[name])
     }
-    for(const item of [a,b]){
-      for(const value of [item.trace,item.artifact,item.answer,item.workflowRunId]){
-        assert.ok(typeof value==='string'&&value.trim())
-      }
-      assert.ok(!artifacts.has(item.artifact),'reused agent artifact')
-      artifacts.add(item.artifact)
-      assert.ok(!traces.has(item.trace))
-      traces.add(item.trace)
-    }
+    trackArtifacts(a,b,artifacts,traces)
     assert.equal(a.artifact,b.input)
     assert.ok(zones.has(a.zone),'unsupported replay zone')
     validateRow({instant:a.instant,zone:a.zone,day:a.instant.slice(0,10)})
@@ -66,6 +71,6 @@ export function verify(rows,trial=false){
 }
 
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
-  const rows=readFileSync(process.argv[2],'utf8').trim().split(/\r?\n/).map(line=>JSON.parse(line))
+  const rows=readFileSync(selectEvidence(process.argv.slice(2)),'utf8').trim().split(/\r?\n/).map(line=>JSON.parse(line))
   console.log(verify(rows,process.argv[3]==='--trial'))
 }
